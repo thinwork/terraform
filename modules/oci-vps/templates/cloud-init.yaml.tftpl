@@ -1,0 +1,70 @@
+#cloud-config
+# Gerado pelo módulo oci-vps. Roda uma vez, no primeiro boot. Log: /var/log/vps-bootstrap.log
+hostname: ${hostname}
+timezone: ${timezone}
+package_update: true
+package_upgrade: true
+packages:
+  - curl
+  - git
+  - jq
+  - htop
+  - ncdu
+  - tmux
+  - unzip
+  - netfilter-persistent
+
+write_files:
+  - path: /usr/local/sbin/vps-bootstrap.sh
+    permissions: "0750"
+    content: |
+      #!/usr/bin/env bash
+      set -Eeuo pipefail
+      exec >> /var/log/vps-bootstrap.log 2>&1
+      echo "== início $(date -Is)"
+
+      DEVICE="${data_device}"
+      MOUNT="${data_mount}"
+
+      if [ -n "$DEVICE" ]; then
+        # O volume é anexado depois do boot: espera até 10 minutos.
+        for _ in $(seq 1 120); do [ -e "$DEVICE" ] && break; sleep 5; done
+        if [ ! -e "$DEVICE" ]; then echo "volume $DEVICE não apareceu"; exit 1; fi
+        DEV="$(readlink -f "$DEVICE")"
+        # Só formata disco vazio: nunca apaga dados de um volume reaproveitado.
+        if ! blkid "$DEV" >/dev/null 2>&1; then mkfs.ext4 -q -L data "$DEV"; fi
+        mkdir -p "$MOUNT"
+        UUID="$(blkid -s UUID -o value "$DEV")"
+        grep -q "$UUID" /etc/fstab || echo "UUID=$UUID $MOUNT ext4 defaults,nofail 0 2" >> /etc/fstab
+        mount -a
+        echo "volume montado em $MOUNT"
+      fi
+
+%{ if install_docker ~}
+      # data-root no volume de dados: imagens e volumes não enchem o disco de sistema.
+      mkdir -p /etc/docker "$MOUNT/docker"
+      cat > /etc/docker/daemon.json <<JSON
+      {
+        "data-root": "$MOUNT/docker",
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "10m", "max-file": "3" }
+      }
+      JSON
+      DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-v2
+      systemctl enable --now docker
+      usermod -aG docker ubuntu
+      docker info --format 'docker data-root: {{.DockerRootDir}}'
+%{ endif ~}
+
+      # As imagens Ubuntu da OCI trazem iptables que só libera o SSH: abre as portas pedidas.
+%{ for p in ports ~}
+      iptables -C INPUT -p tcp --dport ${p} -m conntrack --ctstate NEW -j ACCEPT 2>/dev/null \
+        || iptables -I INPUT -p tcp --dport ${p} -m conntrack --ctstate NEW -j ACCEPT
+%{ endfor ~}
+      netfilter-persistent save
+
+      touch /var/lib/vps-bootstrap.done
+      echo "== fim $(date -Is)"
+
+runcmd:
+  - [bash, /usr/local/sbin/vps-bootstrap.sh]

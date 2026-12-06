@@ -2,14 +2,6 @@ data "oci_identity_availability_domains" "ads" {
   compartment_id = var.compartment_id
 }
 
-data "oci_core_services" "all" {
-  filter {
-    name   = "name"
-    values = ["All .* Services In Oracle Services Network"]
-    regex  = true
-  }
-}
-
 locals {
   ad         = data.oci_identity_availability_domains.ads.availability_domains[0].name
   api_cidr   = cidrsubnet(var.vcn_cidr, 12, 32) # /28 em uma VCN /16
@@ -18,63 +10,19 @@ locals {
   all        = "0.0.0.0/0"
 }
 
-resource "oci_core_vcn" "this" {
+module "network" {
+  source = "../oci-network"
+
   compartment_id = var.compartment_id
-  cidr_blocks    = [var.vcn_cidr]
-  display_name   = "${var.name}-vcn"
+  name           = var.name
+  vcn_cidr       = var.vcn_cidr
   dns_label      = "okevcn"
-}
-
-resource "oci_core_internet_gateway" "this" {
-  compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
-  display_name   = "${var.name}-igw"
-}
-
-resource "oci_core_nat_gateway" "this" {
-  compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
-  display_name   = "${var.name}-nat"
-}
-
-resource "oci_core_service_gateway" "this" {
-  compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
-  display_name   = "${var.name}-sgw"
-  services {
-    service_id = data.oci_core_services.all.services[0].id
-  }
-}
-
-resource "oci_core_route_table" "public" {
-  compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
-  display_name   = "${var.name}-rt-public"
-  route_rules {
-    destination       = local.all
-    network_entity_id = oci_core_internet_gateway.this.id
-  }
-}
-
-resource "oci_core_route_table" "private" {
-  compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
-  display_name   = "${var.name}-rt-private"
-  route_rules {
-    destination       = local.all
-    network_entity_id = oci_core_nat_gateway.this.id
-  }
-  route_rules {
-    destination       = data.oci_core_services.all.services[0].cidr_block
-    destination_type  = "SERVICE_CIDR_BLOCK"
-    network_entity_id = oci_core_service_gateway.this.id
-  }
 }
 
 # API do Kubernetes: 6443 só das origens permitidas e dos nós; 12250 e path MTU dos nós.
 resource "oci_core_security_list" "api" {
   compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
+  vcn_id         = module.network.vcn_id
   display_name   = "${var.name}-sl-api"
   egress_security_rules {
     destination = local.all
@@ -112,7 +60,7 @@ resource "oci_core_security_list" "api" {
 # Nós privados, saída pelo NAT.
 resource "oci_core_security_list" "nodes" {
   compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
+  vcn_id         = module.network.vcn_id
   display_name   = "${var.name}-sl-nodes"
   egress_security_rules {
     destination = local.all
@@ -147,7 +95,7 @@ resource "oci_core_security_list" "nodes" {
 # Load balancer público, 80/443.
 resource "oci_core_security_list" "lb" {
   compartment_id = var.compartment_id
-  vcn_id         = oci_core_vcn.this.id
+  vcn_id         = module.network.vcn_id
   display_name   = "${var.name}-sl-lb"
   egress_security_rules {
     destination = local.nodes_cidr
@@ -168,31 +116,31 @@ resource "oci_core_security_list" "lb" {
 
 resource "oci_core_subnet" "api" {
   compartment_id    = var.compartment_id
-  vcn_id            = oci_core_vcn.this.id
+  vcn_id            = module.network.vcn_id
   cidr_block        = local.api_cidr
   display_name      = "${var.name}-api"
   dns_label         = "okeapi"
-  route_table_id    = oci_core_route_table.public.id
+  route_table_id    = module.network.public_route_table_id
   security_list_ids = [oci_core_security_list.api.id]
 }
 
 resource "oci_core_subnet" "lb" {
   compartment_id    = var.compartment_id
-  vcn_id            = oci_core_vcn.this.id
+  vcn_id            = module.network.vcn_id
   cidr_block        = local.lb_cidr
   display_name      = "${var.name}-lb"
   dns_label         = "okelb"
-  route_table_id    = oci_core_route_table.public.id
+  route_table_id    = module.network.public_route_table_id
   security_list_ids = [oci_core_security_list.lb.id]
 }
 
 resource "oci_core_subnet" "nodes" {
   compartment_id             = var.compartment_id
-  vcn_id                     = oci_core_vcn.this.id
+  vcn_id                     = module.network.vcn_id
   cidr_block                 = local.nodes_cidr
   display_name               = "${var.name}-nodes"
   dns_label                  = "okenodes"
   prohibit_public_ip_on_vnic = true
-  route_table_id             = oci_core_route_table.private.id
+  route_table_id             = module.network.private_route_table_id
   security_list_ids          = [oci_core_security_list.nodes.id]
 }

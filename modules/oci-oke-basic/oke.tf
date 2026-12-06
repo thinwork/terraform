@@ -1,7 +1,7 @@
 # OKE Basic: control plane gerenciado pela Oracle sem custo por hora (o Enhanced cobra).
 resource "oci_containerengine_cluster" "this" {
   compartment_id     = var.compartment_id
-  vcn_id             = oci_core_vcn.this.id
+  vcn_id             = module.network.vcn_id
   name               = var.name
   kubernetes_version = var.kubernetes_version
   type               = "BASIC_CLUSTER"

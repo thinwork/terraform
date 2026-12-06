@@ -1,0 +1,44 @@
+# Stack de exemplo do laboratório. Rode na VPS dentro do volume de dados:
+#   cd /mnt/labs/stack && cp .env.example .env && nano .env && docker compose up -d
+# Fixe as imagens por versão (ou por digest) para rodadas reproduzíveis.
+
+name: labs
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    ports: ["5432:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      retries: 5
+
+  mariadb:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    ports: ["3306:3306"]
+    volumes: ["mariadb:/var/lib/mysql"]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 5
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+    mem_limit: 512m
+
+volumes:
+  postgres:
+  mariadb:
+  redis:

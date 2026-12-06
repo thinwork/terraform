@@ -5,7 +5,7 @@ output "cluster_id" {
 
 output "vcn_id" {
   description = "OCID da VCN criada."
-  value       = oci_core_vcn.this.id
+  value       = module.network.vcn_id
 }
 
 output "subnet_ids" {
