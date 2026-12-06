@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/thinwrok/terraform/actions/workflows/terraform.yml"><img alt="CI" src="https://github.com/thinwrok/terraform/actions/workflows/terraform.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/thinwork/terraform/actions/workflows/terraform.yml"><img alt="CI" src="https://github.com/thinwork/terraform/actions/workflows/terraform.yml/badge.svg?branch=main"></a>
   <img alt="Terraform >= 1.9" src="https://img.shields.io/badge/Terraform-%3E%3D_1.9-7B42BC?logo=terraform&logoColor=white">
   <img alt="Provider oracle/oci >= 7.0" src="https://img.shields.io/badge/provider-oracle%2Foci_%3E%3D_7.0-C74634">
   <a href="LICENSE"><img alt="Licença Apache-2.0" src="https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue"></a>
@@ -81,7 +81,7 @@ Base para Argo CD, ingress e aplicações em contêiner.
 Pré-requisitos: [Terraform](https://developer.hashicorp.com/terraform/install) 1.9 ou mais novo e a [CLI da OCI](https://docs.oracle.com/iaas/Content/API/SDKDocs/cliinstall.htm) configurada (`oci setup config`).
 
 ```bash
-git clone https://github.com/thinwrok/terraform.git
+git clone https://github.com/thinwork/terraform.git
 cd terraform/examples/vps-labs                 # ou examples/oke-basic
 cp terraform.tfvars.example terraform.tfvars   # preencha os valores
 terraform init
@@ -121,18 +121,18 @@ Os dois exemplos juntos passam da cota de A1: suba um de cada vez, ou reduza os 
 - **Estado fora do Git.** `terraform.tfvars`, `*.tfstate` e `.env` estão no [`.gitignore`](.gitignore). Em equipe, use um backend remoto com acesso restrito.
 - **Mudanças previsíveis.** Imagens fixadas ou ignoradas no ciclo de vida: um `plan` não recria nós nem a VPS por causa de uma imagem nova.
 
-Vulnerabilidades seguem a [política de segurança](https://github.com/thinwrok/.github/blob/main/SECURITY.md), nunca por *issue* pública.
+Vulnerabilidades seguem a [política de segurança](https://github.com/thinwork/.github/blob/main/SECURITY.md), nunca por *issue* pública.
 
 ## Contribua
 
-Novos módulos, casos de uso e correções são bem-vindos. Leia o [guia de contribuição](https://github.com/thinwrok/.github/blob/main/CONTRIBUTING.md). A CI roda em cada *pull request*; para conferir antes:
+Novos módulos, casos de uso e correções são bem-vindos. Leia o [guia de contribuição](https://github.com/thinwork/.github/blob/main/CONTRIBUTING.md). A CI roda em cada *pull request*; para conferir antes:
 
 ```bash
 terraform fmt -recursive
 terraform -chdir=examples/vps-labs init -backend=false && terraform -chdir=examples/vps-labs validate
 ```
 
-Quem contribui aparece em [Contributors](https://github.com/thinwrok/terraform/graphs/contributors).
+Quem contribui aparece em [Contributors](https://github.com/thinwork/terraform/graphs/contributors).
 
 ## Licença
 
