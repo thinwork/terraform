@@ -1,0 +1,21 @@
+# Copie para terraform.tfvars e preencha. terraform.tfvars fica fora do Git (.gitignore).
+
+region             = "sa-saopaulo-1"
+compartment_id     = "ocid1.compartment.oc1..SEU_COMPARTIMENTO"
+kubernetes_version = "v1.33.1" # confira as versões disponíveis na sua região
+
+# Quem pode usar o kubectl: o seu IP fixo em /32.
+api_allowed_cidrs = ["203.0.113.10/32"]
+
+# Ampere A1 (ARM): dentro da cota Always Free da OCI (4 OCPUs e 24 GB no total da conta).
+node_pools = {
+  arm = {
+    shape      = "VM.Standard.A1.Flex"
+    ocpus      = 2
+    memory_gbs = 12
+    size       = 1
+    image_id   = "ocid1.image.oc1.sa-saopaulo-1.IMAGEM_OKE_ARM"
+  }
+}
+
+# ssh_public_key = "ssh-ed25519 AAAA... voce@maquina"
